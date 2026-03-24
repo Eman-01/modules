@@ -6,7 +6,7 @@ provider "aws" {
 
 resource "aws_launch_template" "my_launch_config" {
   image_id      = "ami-02dfbd4ff395f2a1b"
-  instance_type = var.instance_type
+  instance_type = local.instance_type
   vpc_security_group_ids = [aws_security_group.instance.id]
   user_data = base64encode(<<-EOF
     #!/bin/bash
@@ -61,9 +61,10 @@ data "aws_subnets" "default" {
 }
 
 resource "aws_autoscaling_group" "my_asg" {
+  count               = var.enable_autoscaling ? 1 : 0
   vpc_zone_identifier = data.aws_subnets.default.ids
-  min_size            = var.min_size
-  max_size            = var.max_size
+  min_size            = local.min_size
+  max_size            = local.max_size
 
   launch_template {
     id      = aws_launch_template.my_launch_config.id
@@ -75,8 +76,17 @@ resource "aws_autoscaling_group" "my_asg" {
 
   tag {
     key                 = "Name"
-    value               = "asg-instance"
+    value               = var.cluster_name
     propagate_at_launch = true
+  }
+
+  dynamic "tag" {
+    for_each = var.custom_tags
+  content {
+    key = tag.key
+    value = tag.value
+    propagate_at_launch = true
+  } 
   }
 }
 

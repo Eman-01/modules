@@ -8,10 +8,11 @@ variable "cluster_name" {
   type        = string
 }
 
-variable "instance_type" {
-  description = "EC2 instance type for the cluster"
-  type        = string
-  default     = "t2.micro"
+
+variable "enable_autoscaling" {
+  description = "Enable autoscaling for the cluster"
+  type        = bool
+  default     = true
 }
 
 variable "min_size" {
@@ -30,4 +31,30 @@ variable "server_port" {
   description = "Port the server uses for HTTP"
   type        = number
   default     = 8080
+}
+
+variable "environment" {
+  description = "Deployment environment: dev, staging, or prod"
+  type        = string
+
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "Environment must be dev, staging, or prod."
+  }
+}
+
+locals {
+  is_production = var.environment == "production"
+
+  instance_type      = local.is_production ? "t2.medium" : "t2.micro"
+  min_size           = local.is_production ? 3 : 1
+  max_size           = local.is_production ? 10 : 3
+  enable_monitoring  = local.is_production
+  deletion_policy    = local.is_production ? "Retain" : "Delete"
+}
+
+variable "custom_tags" {
+  description = "Custom tags to set on the Instances in the ASG"
+  type = map(string)
+  default = {}
 }
